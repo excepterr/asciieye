@@ -6,6 +6,17 @@ WallpaperItem {
 
     property real elapsed: 0.0
     property vector2d pointer: Qt.vector2d(0.5, 0.5)
+    property real yaw: 0.0
+    property real pitch: 0.0
+    property real yawVelocity: 0.0
+    property real pitchVelocity: 0.0
+    property real pupil: 1.0
+    property real lidOpen: 0.72
+    property real threat: 0.0
+    property real clickPulse: 0.0
+    property real glitch: 0.0
+    property real blinkTime: -1.0
+    property real nextBlink: 3.2
     readonly property real renderScale: 0.60
     readonly property int selectedTheme: Math.max(0, Math.min(5, Number(wallpaper.configuration.Theme || 0)))
     readonly property var palettes: [
@@ -22,7 +33,45 @@ WallpaperItem {
         interval: 55
         repeat: true
         running: root.visible
-        onTriggered: root.elapsed += interval / 1000.0
+        onTriggered: root.tick(interval / 1000.0)
+    }
+
+    function tick(dt) {
+        elapsed += dt;
+        const t = elapsed;
+        const mx = pointer.x * 2.0 - 1.0;
+        const my = pointer.y * 2.0 - 1.0;
+        const sx = (0.014 * Math.sin(t * 7.3) + 0.008 * Math.cos(t * 17.1));
+        const sy = (0.010 * Math.cos(t * 6.1) + 0.006 * Math.sin(t * 14.9));
+        const desiredYaw = Math.max(-0.62, Math.min(0.62, mx * 0.56 + sx));
+        const desiredPitch = Math.max(-0.46, Math.min(0.46, my * 0.44 + sy));
+        yawVelocity += ((desiredYaw - yaw) * 78.0 - yawVelocity * 14.5) * dt;
+        pitchVelocity += ((desiredPitch - pitch) * 78.0 - pitchVelocity * 14.5) * dt;
+        yaw += yawVelocity * dt;
+        pitch += pitchVelocity * dt;
+
+        const distance = Math.sqrt(mx * mx + my * my);
+        const proximity = Math.max(0.0, Math.min(1.0, 1.0 - distance / 0.85));
+        threat = Math.max(0.0, Math.min(1.6, proximity * 0.85 + clickPulse * 0.9));
+        const targetPupil = Math.max(0.35, Math.min(2.2, (1.12 - 0.46 * proximity - 0.25 * clickPulse)));
+        pupil += (targetPupil - pupil) * Math.min(1.0, dt * 11.0);
+
+        if (t > nextBlink && blinkTime < 0.0) {
+            blinkTime = 0.0;
+            nextBlink = t + 3.4 + (Math.sin(t * 2.1) + 1.0) * 1.3;
+        }
+        let blinkCurve = 0.0;
+        if (blinkTime >= 0.0) {
+            blinkTime += dt;
+            if (blinkTime < 0.24)
+                blinkCurve = Math.sin(blinkTime / 0.24 * Math.PI);
+            else
+                blinkTime = -1.0;
+        }
+        const baseLid = 0.72 - 0.14 * clickPulse - 0.06 * proximity;
+        lidOpen = Math.max(0.02, Math.min(0.95, baseLid * (1.0 - blinkCurve)));
+        clickPulse = Math.max(0.0, clickPulse - dt * 2.2);
+        glitch = Math.max(0.0, glitch - dt * 3.5);
     }
 
     Canvas {
@@ -58,12 +107,12 @@ WallpaperItem {
         property vector2d uGrid: Qt.vector2d(width / 6, height / 9)
         property real uAspect: (width / Math.max(height, 1)) * 1.1117
         property real uTime: root.elapsed
-        property real uYaw: (root.pointer.x * 2.0 - 1.0) * 0.56
-        property real uPitch: (root.pointer.y * 2.0 - 1.0) * 0.44
-        property real uPupil: 1.0
-        property real uLid: 0.72
-        property real uThreat: 0.0
-        property real uGlitch: 0.0
+        property real uYaw: root.yaw
+        property real uPitch: root.pitch
+        property real uPupil: root.pupil
+        property real uLid: root.lidOpen
+        property real uThreat: root.threat
+        property real uGlitch: root.glitch
         property real uEyeScale: 0.70
         property vector2d uEyeOff: Qt.vector2d(0, 0)
         property vector3d uBg: root.palettes[root.selectedTheme].bg
@@ -104,7 +153,13 @@ WallpaperItem {
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.NoButton
+        acceptedButtons: Qt.LeftButton
+        onPressed: {
+            root.clickPulse = 1.0;
+            root.glitch = 0.85;
+            root.blinkTime = 0.0;
+            mouse.accepted = false;
+        }
         onPositionChanged: root.pointer = Qt.vector2d(mouse.x / Math.max(width, 1), mouse.y / Math.max(height, 1))
     }
 }
