@@ -1,7 +1,6 @@
 # asciieye
 
-Real-time procedural gothic ASCII eye. 100% synthetic: no images, no texture files -
-every frame is raycast on a 3D sphere, quantized into ink density and printed as
+Real-time procedural gothic ASCII eye. Every frame is raycast on a 3D sphere, quantized into ink density and printed as
 ~16 000 colored glyphs at 60 FPS.
 
 ![violet](screenshots/violet.png)
