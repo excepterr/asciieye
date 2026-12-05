@@ -62,8 +62,8 @@ Browser preview without WE: `cd wlp-ng && python3 -m http.server` → http://loc
 
 ## KDE Plasma wallpaper
 
-`plasma-wallpaper/` packages the WebGL renderer as a Plasma 6 wallpaper plugin using QtWebEngine.
-It requires Plasma 6 and the Qt WebEngine QML module.
+`plasma-wallpaper/` packages a native Qt Quick scenegraph shader as a Plasma 6 wallpaper plugin.
+It requires Plasma 6 and Qt Quick; it does not embed a browser or require QtWebEngine.
 
 Install for the current user:
 
@@ -90,7 +90,7 @@ The Plasma build uses a lower-power default profile (18 FPS, coarser glyphs, and
     └── wallpaper.js      # glyph atlas, seal builder, physics, WE listener
 └── plasma-wallpaper/
     ├── metadata.json     # Plasma/Wallpaper package metadata
-    └── contents/ui/      # QML host and bundled WebGL renderer
+    └── contents/ui/      # QML host and precompiled Qt Quick shaders
 ```
 
 ## Tech stack
