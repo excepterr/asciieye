@@ -6,6 +6,7 @@ WallpaperItem {
 
     property real elapsed: 0.0
     property vector2d pointer: Qt.vector2d(0.5, 0.5)
+    readonly property real renderScale: 0.60
     readonly property int selectedTheme: Math.max(0, Math.min(5, Number(wallpaper.configuration.Theme || 0)))
     readonly property var palettes: [
         { accent: "#ff1f2d", background: "#030306", sclera: "#c7434f" },
@@ -20,7 +21,7 @@ WallpaperItem {
     Timer {
         interval: 55
         repeat: true
-        running: true
+        running: root.visible
         onTriggered: root.elapsed += interval / 1000.0
     }
 
@@ -47,11 +48,14 @@ WallpaperItem {
     }
 
     ShaderEffect {
-        anchors.fill: parent
+        anchors.centerIn: parent
+        width: parent.width * root.renderScale
+        height: parent.height * root.renderScale
+        scale: 1.0 / root.renderScale
         property size viewSize: Qt.size(width, height)
         property real time: root.elapsed
         property vector2d pointer: root.pointer
-        property size glyphSize: Qt.size(9, 14)
+        property size glyphSize: Qt.size(6, 9)
         property real glyphCount: root.glyphs.length
         property color accentColor: root.palettes[root.selectedTheme].accent
         property color backgroundColor: root.palettes[root.selectedTheme].background
@@ -65,6 +69,7 @@ WallpaperItem {
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
+        acceptedButtons: Qt.NoButton
         onPositionChanged: root.pointer = Qt.vector2d(mouse.x / Math.max(width, 1), mouse.y / Math.max(height, 1))
     }
 }
