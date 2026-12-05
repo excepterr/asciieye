@@ -17,7 +17,7 @@ WallpaperItem {
     property real glitch: 0.0
     property real blinkTime: -1.0
     property real nextBlink: 3.2
-    readonly property real renderScale: 0.60
+    readonly property real renderScale: 1.0
     readonly property int selectedTheme: Math.max(0, Math.min(5, Number(wallpaper.configuration.Theme || 0)))
     readonly property var palettes: [
         { bg: Qt.vector3d(0.012, 0.012, 0.016), env: Qt.vector3d(1.0, 0.15, 0.18), iris: Qt.vector3d(1.0, 0.12, 0.16), sclera: Qt.vector3d(1.0, 0.24, 0.27), vein: Qt.vector3d(1.0, 0.12, 0.10), pattern: Qt.vector3d(1.0, 0.95, 0.96), seal: Qt.vector3d(1.0, 0.93, 0.95) },
@@ -30,7 +30,7 @@ WallpaperItem {
     readonly property var glyphs: [" ", ".", ",", ":", ";", "!", "/", "|", "\\", "~", "+", "-", "=", "?", "*", "#", "%", "@", "M", "W", "&", "8", "$"]
 
     Timer {
-        interval: 55
+        interval: 16
         repeat: true
         running: root.visible
         onTriggered: root.tick(interval / 1000.0)
@@ -76,7 +76,7 @@ WallpaperItem {
 
     Canvas {
         id: glyphAtlas
-        width: 64 * 8
+        width: 58 * 8
         height: 96
         visible: false
         renderTarget: Canvas.FramebufferObject
@@ -90,7 +90,7 @@ WallpaperItem {
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
             for (let i = 0; i < root.glyphs.length; ++i)
-                ctx.fillText(root.glyphs[i], (i % 8) * 64 + 32, (Math.floor(i / 8) + 0.53) * 96);
+                ctx.fillText(root.glyphs[i], (i % 8) * 58 + 29, (Math.floor(i / 8) + 0.53) * 96);
         }
 
         Component.onCompleted: requestPaint()
@@ -103,8 +103,8 @@ WallpaperItem {
         scale: 1.0 / root.renderScale
 
         property vector2d uRes: Qt.vector2d(width, height)
-        property vector2d uCell: Qt.vector2d(6, 9)
-        property vector2d uGrid: Qt.vector2d(width / 6, height / 9)
+        property vector2d uCell: Qt.vector2d(6, 10)
+        property vector2d uGrid: Qt.vector2d(width / 6, height / 10)
         property real uAspect: (width / Math.max(height, 1)) * 1.1117
         property real uTime: root.elapsed
         property real uYaw: root.yaw
