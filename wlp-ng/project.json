@@ -1,0 +1,58 @@
+{
+  "title": "Crimson Eye — ASCII",
+  "type": "web",
+  "file": "index.html",
+  "preview": "preview.jpg",
+  "description": "Procedural ASCII eye. Tracks your cursor. No textures, no images.",
+  "tags": ["Abstract"],
+  "contentrating": "Everyone",
+  "general": {
+    "properties": {
+      "eyesize":    { "order": 0, "text": "Eye size", "type": "slider", "value": 0.7, "min": 0.2, "max": 2.0, "step": 0.01, "fraction": true, "precision": 2 },
+      "eyeoffx":    { "order": 1, "text": "Offset X", "type": "slider", "value": 0, "min": -1, "max": 1, "step": 0.01, "fraction": true, "precision": 2 },
+      "eyeoffy":    { "order": 2, "text": "Offset Y", "type": "slider", "value": 0, "min": -1, "max": 1, "step": 0.01, "fraction": true, "precision": 2 },
+      "eyeclose":   { "order": 3, "text": "Close eye %", "type": "slider", "value": 0, "min": 0, "max": 100, "step": 1 },
+      "autoblink":  { "order": 4, "text": "Auto blink", "type": "bool", "value": true },
+      "spring":     { "order": 5, "text": "Spring", "type": "slider", "value": 78, "min": 10, "max": 200, "step": 1 },
+      "damping":    { "order": 6, "text": "Damping", "type": "slider", "value": 14.5, "min": 2, "max": 40, "step": 0.1, "fraction": true, "precision": 1 },
+      "saccades":   { "order": 7, "text": "Saccades", "type": "slider", "value": 1, "min": 0, "max": 3, "step": 0.05, "fraction": true, "precision": 2 },
+      "pupil":      { "order": 8, "text": "Pupil", "type": "slider", "value": 1, "min": 0.5, "max": 1.8, "step": 0.01, "fraction": true, "precision": 2 },
+      "theme":      { "order": 10, "text": "Theme", "type": "combo", "value": 5, "options": [
+      { "label": "Ice", "value": 3 }, { "label": "Ash", "value": 4 }, { "label": "Violet", "value": 5 }, { "label": "Rose", "value": 6 } ] },
+      "bgcolor":    { "order": 11, "text": "Background", "type": "color", "value": "0.012 0.012 0.016" },
+      "envcolor":   { "order": 12, "text": "Environment", "type": "color", "value": "1 0.15 0.18" },
+      "iriscolor":  { "order": 13, "text": "Iris base", "type": "color", "value": "1 0.12 0.16" },
+      "irisdepth":  { "order": 14, "text": "Iris depth", "type": "slider", "value": 1, "min": 0, "max": 1.5, "step": 0.01, "fraction": true, "precision": 2 },
+      "veincolor":  { "order": 15, "text": "Veins", "type": "color", "value": "1 0.12 0.1" },
+      "veinamount": { "order": 16, "text": "Vein amount", "type": "slider", "value": 1, "min": 0, "max": 1.5, "step": 0.01, "fraction": true, "precision": 2 },
+      "patmode":    { "order": 20, "text": "Iris pattern", "type": "combo", "value": 0, "options": [
+        { "label": "Rays", "value": 0 }, { "label": "Rings", "value": 1 }, { "label": "Squiggles", "value": 2 },
+        { "label": "Craters", "value": 3 }, { "label": "Spiral", "value": 4 }, { "label": "Cells", "value": 5 },
+        { "label": "Cracks", "value": 6 }, { "label": "Waves", "value": 7 }, { "label": "Stipple", "value": 8 }, { "label": "Vortex", "value": 9 } ] },
+      "patcolor":   { "order": 21, "text": "Pattern color", "type": "color", "value": "1 0.95 0.96" },
+      "patscale":   { "order": 22, "text": "Pattern scale", "type": "slider", "value": 1, "min": 0.3, "max": 3, "step": 0.01, "fraction": true, "precision": 2 },
+      "patrot":     { "order": 23, "text": "Pattern rotation", "type": "slider", "value": 0, "min": -180, "max": 180, "step": 1 },
+      "patgain":    { "order": 24, "text": "Pattern intensity", "type": "slider", "value": 0.72, "min": 0, "max": 2, "step": 0.01, "fraction": true, "precision": 2 },
+      "sealmode":   { "order": 30, "text": "Seal source", "type": "combo", "value": 0, "options": [
+        { "label": "Kanji", "value": 0 }, { "label": "Text", "value": 1 }, { "label": "Image", "value": 2 } ] },
+      "sealkanji":  { "order": 31, "text": "Kanji", "type": "combo", "value": 1, "condition": "sealmode.value == 0", "options": [
+        { "label": "None", "value": 0 }, { "label": "me / eye", "value": 1 }, { "label": "chi / blood", "value": 2 },
+        { "label": "ou / king", "value": 3 }, { "label": "naka / center", "value": 4 }, { "label": "ta / field", "value": 5 },
+        { "label": "hi / sun", "value": 6 }, { "label": "ju / cross", "value": 7 }, { "label": "kawa / river", "value": 8 },
+        { "label": "hito / human", "value": 9 }, { "label": "dai / great", "value": 10 } ] },
+      "sealtext":   { "order": 32, "text": "Glyph (paste any char)", "type": "textinput", "value": "眼", "condition": "sealmode.value == 1" },
+      "sealimage":  { "order": 33, "text": "Seal image", "type": "file", "fileType": "image", "condition": "sealmode.value == 2" },
+      "sealimgcolor": { "order": 34, "text": "Image color", "type": "bool", "value": true, "condition": "sealmode.value == 2" },
+      "sealsize":   { "order": 35, "text": "Seal size", "type": "slider", "value": 0.19, "min": 0.05, "max": 0.34, "step": 0.005, "fraction": true, "precision": 3 },
+      "sealrot":    { "order": 36, "text": "Seal rotation", "type": "slider", "value": 0, "min": -180, "max": 180, "step": 1 },
+      "sealopacity":{ "order": 37, "text": "Seal opacity", "type": "slider", "value": 0.95, "min": 0, "max": 1, "step": 0.01, "fraction": true, "precision": 2 },
+      "sealglow":   { "order": 38, "text": "Seal glow", "type": "slider", "value": 0.55, "min": 0, "max": 1.5, "step": 0.01, "fraction": true, "precision": 2 },
+      "sealcolor":  { "order": 39, "text": "Seal color", "type": "color", "value": "1 0.93 0.95" },
+      "grain":      { "order": 40, "text": "Grain", "type": "slider", "value": 1, "min": 0, "max": 3, "step": 0.01, "fraction": true, "precision": 2 },
+      "vignette":   { "order": 41, "text": "Vignette", "type": "slider", "value": 0.25, "min": 0, "max": 1, "step": 0.01, "fraction": true, "precision": 2 },
+      "cellw":      { "order": 42, "text": "Cell width (detail)", "type": "slider", "value": 6, "min": 3, "max": 16, "step": 1 },
+      "cellh":      { "order": 43, "text": "Cell height", "type": "slider", "value": 10, "min": 5, "max": 24, "step": 1 },
+      "fps":        { "order": 44, "text": "FPS limit", "type": "slider", "value": 60, "min": 15, "max": 144, "step": 1 }
+    }
+  }
+}
