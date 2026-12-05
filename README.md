@@ -1,6 +1,6 @@
 # asciieye
 
-Real-time procedural gothic ASCII eye. 100% synthetic: no images, no texture files —
+Real-time procedural gothic ASCII eye. 100% synthetic: no images, no texture files -
 every frame is raycast on a 3D sphere, quantized into ink density and printed as
 ~16 000 colored glyphs at 60 FPS.
 
@@ -8,11 +8,11 @@ every frame is raycast on a 3D sphere, quantized into ink density and printed as
 
 The eye tracks your cursor with spring-damped inertia and micro-saccades, dilates its
 pupil, blinks, reacts to clicks with an ink-glitch tear, and lets you recolor every
-layer live — including burning any glyph (kanji included) or your own image into the iris.
+layer live - including burning any glyph (kanji included) or your own image into the iris.
 
 Two flavors in one repo:
-- **Desktop app** — Rust, multithreaded software renderer (no GPU), live ImGui panel, hand-editable INI config
-- **Wallpaper Engine wallpaper** — WebGL port with native WE settings panel (`wlp-ng/`)
+- **Desktop app** - Rust, multithreaded software renderer (no GPU), live ImGui panel, hand-editable INI config
+- **Wallpaper Engine wallpaper** - WebGL port with native WE settings panel (`wlp-ng/`)
 
 ## Features
 
