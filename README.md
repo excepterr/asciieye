@@ -12,6 +12,7 @@ layer live - including burning any glyph (kanji included) or your own image into
 Two flavors in one repo:
 - **Desktop app** - Rust, multithreaded software renderer (no GPU), live ImGui panel, hand-editable INI config
 - **Wallpaper Engine wallpaper** - WebGL port with native WE settings panel (`wlp-ng/`)
+- **KDE Plasma wallpaper** - WebGL port packaged as a native Plasma 6 wallpaper plugin (`plasma-wallpaper/`)
 
 ## Features
 
@@ -59,6 +60,20 @@ Config path override: `CRIMSON_CONFIG=/path/to/file.ini`.
 
 Browser preview without WE: `cd wlp-ng && python3 -m http.server` → http://localhost:8080
 
+## KDE Plasma wallpaper
+
+`plasma-wallpaper/` packages the WebGL renderer as a Plasma 6 wallpaper plugin using QtWebEngine.
+It requires Plasma 6 and the Qt WebEngine QML module.
+
+Install for the current user:
+
+```bash
+kpackagetool6 -t Plasma/Wallpaper -i plasma-wallpaper
+```
+
+Then open **Configure Desktop and Wallpaper**, choose **ASCII Eye**, and apply it.
+The plugin is managed by Plasma directly, so it works on Wayland and does not require a floating window or a separate autostart entry.
+
 ## Project layout
 
 ```
@@ -68,10 +83,13 @@ Browser preview without WE: `cd wlp-ng && python3 -m http.server` → http://loc
 │   ├── config.rs         # INI config, themes, save/load
 │   ├── seal.rs           # kanji strokes / glyph / image -> iris seal mask
 │   └── imgui_sw.rs       # software rasterizer for ImGui draw data
-└── wlp-ng/
+├── wlp-ng/
     ├── project.json      # WE manifest + property definitions
     ├── index.html        # GLSL fragment shader (1:1 port of engine math)
     └── wallpaper.js      # glyph atlas, seal builder, physics, WE listener
+└── plasma-wallpaper/
+    ├── metadata.json     # Plasma/Wallpaper package metadata
+    └── contents/ui/      # QML host and bundled WebGL renderer
 ```
 
 ## Tech stack
