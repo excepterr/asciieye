@@ -73,6 +73,7 @@ kpackagetool6 -t Plasma/Wallpaper -i plasma-wallpaper
 
 Then open **Configure Desktop and Wallpaper**, choose **ASCII Eye**, and apply it.
 The plugin is managed by Plasma directly, so it works on Wayland and does not require a floating window or a separate autostart entry.
+The Plasma build uses a lower-power default profile (18 FPS, coarser glyphs, and 60% internal render scale) to avoid unnecessary laptop heat.
 
 ## Project layout
 

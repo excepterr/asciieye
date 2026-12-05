@@ -22,7 +22,8 @@ const cfg = {
   sealMode: 0, sealKanji: 1, sealText: "\u773C", sealImage: "", sealImgColor: true,
   sealSize: 0.19, sealRot: 0, sealOp: 0.95, sealGlow: 0.55, sealCol: [1,0.93,0.95],
   grain: 1, gamma: 1, vignette: 0.25, invert: false,
-  cellW: 6, cellH: 10, fps: 60,
+  // Plasma wallpaper defaults: reduce heat while retaining smooth motion.
+  cellW: 9, cellH: 14, fps: 18, renderScale: 0.60,
 };
 
 function applyTheme(i){
@@ -135,8 +136,9 @@ function buildSeal(){
 
 let cols = 16, rows = 12;
 function resize(){
-  cv.width = Math.max(2, window.innerWidth);
-  cv.height = Math.max(2, window.innerHeight);
+  const scale = Math.max(0.5, Math.min(1.0, cfg.renderScale || 1));
+  cv.width = Math.max(2, Math.floor(window.innerWidth * scale));
+  cv.height = Math.max(2, Math.floor(window.innerHeight * scale));
   gl.viewport(0, 0, cv.width, cv.height);
   cols = Math.max(16, Math.floor(cv.width / cfg.cellW));
   rows = Math.max(12, Math.floor(cv.height / cfg.cellH));
