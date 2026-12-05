@@ -12,6 +12,9 @@ layout(std140, binding = 0) uniform buf {
     vec2 pointer;
     vec2 glyphSize;
     float glyphCount;
+    vec4 accentColor;
+    vec4 backgroundColor;
+    vec4 scleraColor;
 };
 
 void main() {

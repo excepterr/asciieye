@@ -11,6 +11,9 @@ layout(std140, binding = 0) uniform buf {
     vec2 pointer;
     vec2 glyphSize;
     float glyphCount;
+    vec4 accentColor;
+    vec4 backgroundColor;
+    vec4 scleraColor;
 };
 
 layout(binding = 1) uniform sampler2D atlas;
@@ -43,12 +46,12 @@ vec3 eyeColor(vec2 p) {
     float rays = pow(abs(sin(angle * 8.0 + r * 18.0)), 5.0);
     float rings = pow(abs(sin(r * 42.0 - angle * 2.0)), 4.0);
     float grain = noise(p * 8.0 + time * 0.08);
-    vec3 irisColor = vec3(0.72 + rays * 0.28, 0.04 + rings * 0.12, 0.06 + grain * 0.08);
-    vec3 sclera = vec3(0.52, 0.24, 0.25) + vec3(0.18, 0.03, 0.03) * noise(p * 13.0);
+    vec3 irisColor = accentColor.rgb * (0.72 + rays * 0.28) + vec3(0.02, 0.01, 0.01) * grain;
+    vec3 sclera = scleraColor.rgb * (0.72 + 0.28 * noise(p * 13.0));
     vec3 color = mix(sclera, irisColor, iris);
     color = mix(color, vec3(0.008, 0.003, 0.004), pupil);
     float glint = exp(-dot(p - vec2(-0.18, -0.16), p - vec2(-0.18, -0.16)) * 90.0);
-    return color + glint * vec3(1.0, 0.34, 0.30);
+    return color + glint * accentColor.rgb;
 }
 
 void main() {
@@ -61,7 +64,7 @@ void main() {
     p -= gaze;
 
     float eye = eyeMask(p);
-    vec3 color = vec3(0.004, 0.002, 0.006);
+    vec3 color = backgroundColor.rgb;
     if (eye > 0.0) {
         vec3 shaded = eyeColor(p);
         float brightness = clamp(dot(shaded, vec3(0.299, 0.587, 0.114)) * 1.7, 0.0, 1.0);
@@ -69,7 +72,7 @@ void main() {
         vec2 cell = fract(uv * viewSize / glyphSize);
         vec2 atlasUv = vec2((idx + cell.x) / glyphCount, cell.y);
         float ink = texture(atlas, atlasUv).a;
-        color = mix(vec3(0.006, 0.002, 0.004), shaded, ink);
+        color = mix(backgroundColor.rgb, shaded, ink);
     }
 
     float vignette = 1.0 - 0.26 * dot(uv - 0.5, uv - 0.5);
