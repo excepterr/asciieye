@@ -26,7 +26,7 @@ WallpaperItem {
     }
 
     Canvas {
-        id: atlas
+        id: glyphAtlas
         width: root.glyphs.length * 32
         height: 48
         visible: false
@@ -60,7 +60,7 @@ WallpaperItem {
         property color accentColor: root.palettes[root.selectedTheme].accent
         property color backgroundColor: root.palettes[root.selectedTheme].background
         property color scleraColor: root.palettes[root.selectedTheme].sclera
-        property variant atlas: atlas
+        property variant atlas: glyphAtlas
 
         vertexShader: "shaders/native.vert.qsb"
         fragmentShader: "shaders/native.frag.qsb"
