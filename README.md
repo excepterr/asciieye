@@ -12,6 +12,7 @@ layer live - including burning any glyph (kanji included) or your own image into
 Two flavors in one repo:
 - **Desktop app** - Rust, multithreaded software renderer (no GPU), live ImGui panel, hand-editable INI config
 - **Wallpaper Engine wallpaper** - WebGL port with native WE settings panel (`wlp-ng/`)
+- **KDE Plasma wallpaper** - WebGL port packaged as a native Plasma 6 wallpaper plugin (`plasma-wallpaper/`)
 
 ## Features
 
@@ -59,6 +60,22 @@ Config path override: `CRIMSON_CONFIG=/path/to/file.ini`.
 
 Browser preview without WE: `cd wlp-ng && python3 -m http.server` → http://localhost:8080
 
+## KDE Plasma wallpaper
+
+`plasma-wallpaper/` packages a native Qt Quick scenegraph shader as a Plasma 6 wallpaper plugin.
+It requires Plasma 6 and Qt Quick; it does not embed a browser or require QtWebEngine.
+
+Install for the current user:
+
+```bash
+kpackagetool6 -t Plasma/Wallpaper -i plasma-wallpaper
+```
+
+Then open **Configure Desktop and Wallpaper**, choose **ASCII Eye**, and apply it.
+The plugin is managed by Plasma directly, so it works on Wayland and does not require a floating window or a separate autostart entry.
+The Plasma build uses a lower-power default profile (18 FPS, coarser glyphs, and 60% internal render scale) to avoid unnecessary laptop heat.
+The wallpaper follows pointer movement when Plasma delivers hover events to the desktop. Its configuration panel provides Blood, Emerald, Ice, Ash, Violet, and Rose palette themes.
+
 ## Project layout
 
 ```
@@ -68,10 +85,13 @@ Browser preview without WE: `cd wlp-ng && python3 -m http.server` → http://loc
 │   ├── config.rs         # INI config, themes, save/load
 │   ├── seal.rs           # kanji strokes / glyph / image -> iris seal mask
 │   └── imgui_sw.rs       # software rasterizer for ImGui draw data
-└── wlp-ng/
+├── wlp-ng/
     ├── project.json      # WE manifest + property definitions
     ├── index.html        # GLSL fragment shader (1:1 port of engine math)
     └── wallpaper.js      # glyph atlas, seal builder, physics, WE listener
+└── plasma-wallpaper/
+    ├── metadata.json     # Plasma/Wallpaper package metadata
+    └── contents/ui/      # QML host and precompiled Qt Quick shaders
 ```
 
 ## Tech stack

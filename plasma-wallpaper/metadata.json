@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Id": "com.scorn.asciieye",
+        "Name": "ASCII Eye",
+        "Description": "Real-time procedural gothic ASCII eye wallpaper",
+        "Icon": "preferences-desktop-wallpaper",
+        "License": "MIT",
+        "Version": "0.3.0",
+        "Website": "https://github.com/excepterr/asciieye",
+        "Authors": [
+            {
+                "Name": "excepterr"
+            }
+        ]
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

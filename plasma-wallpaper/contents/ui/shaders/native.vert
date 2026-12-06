@@ -1,0 +1,52 @@
+#version 440
+layout(location = 0) in vec4 qt_Vertex;
+layout(location = 1) in vec2 qt_MultiTexCoord0;
+layout(location = 0) out vec2 qt_TexCoord0;
+layout(std140, binding = 0) uniform buf {
+    mat4 qt_Matrix;
+    float qt_Opacity;
+    vec2 uRes;
+    vec2 uCell;
+    vec2 uGrid;
+    float uAspect;
+    float uTime;
+    float uYaw;
+    float uPitch;
+    float uPupil;
+    float uLid;
+    float uThreat;
+    float uGlitch;
+    float uEyeScale;
+    vec2 uEyeOff;
+    vec3 uBg;
+    vec3 uEnv;
+    vec3 uIris;
+    vec3 uSclera;
+    vec3 uVeinCol;
+    vec3 uPatCol;
+    vec3 uSealCol;
+    float uEnvMix;
+    float uIrisDepth;
+    float uVeinAmt;
+    int uPatMode;
+    float uPatScale;
+    float uPatRot;
+    float uPatGain;
+    float uPatTex;
+    float uPatRim;
+    float uSealSize;
+    float uSealRot;
+    float uSealOp;
+    float uSealGlowAmt;
+    int uSealOn;
+    int uSealRGB;
+    float uGrain;
+    float uGamma;
+    float uVignette;
+    int uInvert;
+    vec2 uAtlasGrid;
+};
+void main() {
+    qt_TexCoord0 = qt_MultiTexCoord0;
+    gl_Position = qt_Matrix * qt_Vertex;
+}
