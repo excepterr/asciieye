@@ -77,14 +77,14 @@ jobs:
       - name: makepkg
         run: |
           useradd -m builder
-          mkdir -p pkg
-          cp packaging/PKGBUILD packaging/asciieye.desktop packaging/asciieye.png pkg/
-          cp dl/asciieye pkg/
-          cp -r assets pkg/
-          sed -i "s/^pkgver=.*/pkgver=${GITHUB_REF_NAME#v}/" pkg/PKGBUILD
-          chown -R builder:builder pkg
-          cd pkg && su builder -c "makepkg -f --nodeps --noconfirm"
-          cp pkg/*.pkg.tar.zst ../asciieye-linux-x86_64.pkg.tar.zst
+          mkdir -p /tmp/arch-build
+          cp packaging/PKGBUILD packaging/asciieye.desktop packaging/asciieye.png /tmp/arch-build/
+          cp dl/asciieye /tmp/arch-build/
+          cp -r assets /tmp/arch-build/
+          sed -i "s/^pkgver=.*/pkgver=${GITHUB_REF_NAME#v}/" /tmp/arch-build/PKGBUILD
+          chown -R builder:builder /tmp/arch-build
+          su builder -c "cd /tmp/arch-build && makepkg -f --nodeps --noconfirm"
+          cp /tmp/arch-build/*.pkg.tar.zst asciieye-linux-x86_64.pkg.tar.zst
       - uses: actions/upload-artifact@v4
         with:
           name: arch
@@ -108,10 +108,12 @@ jobs:
       - name: installer
         shell: pwsh
         run: |
-          choco install innosetup -y --no-progress
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) { throw "Inno Setup not found" }
+          Write-Host "Using: $($iscc.FullName)"
           $v = "${env:GITHUB_REF_NAME}".TrimStart('v')
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$v" packaging\installer.iss
-          Move-Item packaging\Output\setup-asciieye-x64.exe asciieye-windows-x64-setup.exe
+          & $iscc.FullName "/DMyAppVersion=$v" packaging\installer.iss
+          Get-ChildItem packaging\Output\*.exe | Move-Item -Destination asciieye-windows-x64-setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: windows
