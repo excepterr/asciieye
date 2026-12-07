@@ -112,8 +112,9 @@ jobs:
           if (-not $iscc) { throw "Inno Setup not found" }
           Write-Host "Using: $($iscc.FullName)"
           $v = "${env:GITHUB_REF_NAME}".TrimStart('v')
-          & $iscc.FullName "/DMyAppVersion=$v" packaging\installer.iss
-          Get-ChildItem packaging\Output\*.exe | Move-Item -Destination asciieye-windows-x64-setup.exe
+          Set-Location packaging
+          & $iscc.FullName "/DMyAppVersion=$v" installer.iss
+          Get-ChildItem Output\*.exe | Move-Item -Destination ../asciieye-windows-x64-setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: windows
