@@ -63,34 +63,73 @@ fn tri(fb: &mut [u32], fw: usize, clip: (usize, usize, usize, usize),
     let maxy = (y0.max(y1).max(y2).ceil() as i64).min(clip.3 as i64 - 1);
     if maxx < minx || maxy < miny { return }
     let (minx, miny, maxx, maxy) = (minx as usize, miny as usize, maxx as usize, maxy as usize);
+
+    let flat_col = v0.col == v1.col && v1.col == v2.col;
+    let flat_uv = v0.uv == v1.uv && v1.uv == v2.uv;
+    let (ftr, ftg, ftb, fta) = if flat_uv { atlas.sample(v0.uv[0], v0.uv[1]) } else { (255, 255, 255, 255) };
+
+    if flat_col && flat_uv {
+        let a = (fta as u32 * v0.col[3] as u32) / 255;
+        if a == 0 { return }
+        let sr = (v0.col[0] as u32 * ftr) / 255;
+        let sg = (v0.col[1] as u32 * ftg) / 255;
+        let sb = (v0.col[2] as u32 * ftb) / 255;
+        let solid = (sr << 16) | (sg << 8) | sb;
+        for py in miny..=maxy {
+            let sy = py as f32 + 0.5;
+            let row = py * fw;
+            for px in minx..=maxx {
+                let sx = px as f32 + 0.5;
+                let w0 = ((x1 - sx) * (y2 - sy) - (y1 - sy) * (x2 - sx)) * inv;
+                let w1 = ((x2 - sx) * (y0 - sy) - (y2 - sy) * (x0 - sx)) * inv;
+                if w0 < 0.0 || w1 < 0.0 || w0 + w1 > 1.0 { continue }
+                let i = row + px;
+                if i >= fb.len() { continue }
+                if a >= 255 { fb[i] = solid; continue }
+                let d = fb[i];
+                let iv = 255 - a;
+                fb[i] = ((((sr * a + ((d >> 16) & 255) * iv) * 257) >> 16) << 16)
+                    | ((((sg * a + ((d >> 8) & 255) * iv) * 257) >> 16) << 8)
+                    | (((sb * a + (d & 255) * iv) * 257) >> 16);
+            }
+        }
+        return;
+    }
+
     for py in miny..=maxy {
         let sy = py as f32 + 0.5;
+        let row = py * fw;
         for px in minx..=maxx {
             let sx = px as f32 + 0.5;
             let w0 = ((x1 - sx) * (y2 - sy) - (y1 - sy) * (x2 - sx)) * inv;
             let w1 = ((x2 - sx) * (y0 - sy) - (y2 - sy) * (x0 - sx)) * inv;
             let w2 = 1.0 - w0 - w1;
             if w0 < 0.0 || w1 < 0.0 || w2 < 0.0 { continue }
-            let u = v0.uv[0] * w0 + v1.uv[0] * w1 + v2.uv[0] * w2;
-            let v = v0.uv[1] * w0 + v1.uv[1] * w1 + v2.uv[1] * w2;
-            let (tr, tg, tb, ta) = atlas.sample(u, v);
-            let va = v0.col[3] as f32 * w0 + v1.col[3] as f32 * w1 + v2.col[3] as f32 * w2;
-            let a = (ta as f32 * va / 255.0) as u32;
-            if a == 0 { continue }
-            let sr = ((v0.col[0] as f32 * w0 + v1.col[0] as f32 * w1 + v2.col[0] as f32 * w2) as u32 * tr) / 255;
-            let sg = ((v0.col[1] as f32 * w0 + v1.col[1] as f32 * w1 + v2.col[1] as f32 * w2) as u32 * tg) / 255;
-            let sb = ((v0.col[2] as f32 * w0 + v1.col[2] as f32 * w1 + v2.col[2] as f32 * w2) as u32 * tb) / 255;
-            let i = py * fw + px;
-            if i >= fb.len() { continue }
-            if a >= 255 {
-                fb[i] = (sr << 16) | (sg << 8) | sb;
+            let (tr, tg, tb, ta) = if flat_uv { (ftr, ftg, ftb, fta) } else {
+                atlas.sample(v0.uv[0] * w0 + v1.uv[0] * w1 + v2.uv[0] * w2,
+                             v0.uv[1] * w0 + v1.uv[1] * w1 + v2.uv[1] * w2)
+            };
+            let (cr, cg, cb, ca) = if flat_col {
+                (v0.col[0] as u32, v0.col[1] as u32, v0.col[2] as u32, v0.col[3] as u32)
             } else {
-                let d = fb[i];
-                let iv = 255 - a;
-                fb[i] = (((sr * a + ((d >> 16) & 0xFF) * iv) / 255) << 16)
-                    | (((sg * a + ((d >> 8) & 0xFF) * iv) / 255) << 8)
-                    | ((sb * a + (d & 0xFF) * iv) / 255);
-            }
+                ((v0.col[0] as f32 * w0 + v1.col[0] as f32 * w1 + v2.col[0] as f32 * w2) as u32,
+                 (v0.col[1] as f32 * w0 + v1.col[1] as f32 * w1 + v2.col[1] as f32 * w2) as u32,
+                 (v0.col[2] as f32 * w0 + v1.col[2] as f32 * w1 + v2.col[2] as f32 * w2) as u32,
+                 (v0.col[3] as f32 * w0 + v1.col[3] as f32 * w1 + v2.col[3] as f32 * w2) as u32)
+            };
+            let a = (ta * ca) / 255;
+            if a == 0 { continue }
+            let i = row + px;
+            if i >= fb.len() { continue }
+            let sr = (cr * tr) / 255;
+            let sg = (cg * tg) / 255;
+            let sb = (cb * tb) / 255;
+            if a >= 255 { fb[i] = (sr << 16) | (sg << 8) | sb; continue }
+            let d = fb[i];
+            let iv = 255 - a;
+            fb[i] = ((((sr * a + ((d >> 16) & 255) * iv) * 257) >> 16) << 16)
+                | ((((sg * a + ((d >> 8) & 255) * iv) * 257) >> 16) << 8)
+                | (((sb * a + (d & 255) * iv) * 257) >> 16);
         }
     }
 }

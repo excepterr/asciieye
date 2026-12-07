@@ -1,7 +1,15 @@
 [package]
 name = "crimson_eye"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
+description = "Real-time procedural ASCII eye that tracks your cursor"
+license = "MIT"
+repository = "https://github.com/excepterr/asciieye"
+homepage = "https://github.com/excepterr/asciieye"
+
+[[bin]]
+name = "asciieye"
+path = "src/main.rs"
 
 [dependencies]
 minifb  = "0.27"
@@ -13,3 +21,31 @@ image   = { version = "0.25", default-features = false, features = ["png", "jpeg
 opt-level = 3
 lto = "thin"
 codegen-units = 1
+strip = true
+
+[package.metadata.deb]
+name = "asciieye"
+maintainer = "excepterr <excepterr@users.noreply.github.com>"
+copyright = "2026, excepterr"
+license-file = ["LICENSE", "0"]
+section = "graphics"
+priority = "optional"
+depends = "$auto, libx11-6, libxkbcommon0, libwayland-client0"
+extended-description = "Procedural gothic ASCII eye rendered in real time. Tracks the cursor with spring-damped physics, blinks, reacts to clicks. Live ImGui configuration panel."
+assets = [
+  ["target/release/asciieye", "usr/bin/", "755"],
+  ["assets/*", "usr/share/asciieye/assets/", "644"],
+  ["packaging/asciieye.desktop", "usr/share/applications/", "644"],
+  ["packaging/asciieye.png", "usr/share/pixmaps/", "644"],
+]
+
+[package.metadata.generate-rpm]
+name = "asciieye"
+license = "MIT"
+summary = "Real-time procedural ASCII eye that tracks your cursor"
+assets = [
+  { source = "target/release/asciieye", dest = "/usr/bin/asciieye", mode = "755" },
+  { source = "assets/*", dest = "/usr/share/asciieye/assets/", mode = "644" },
+  { source = "packaging/asciieye.desktop", dest = "/usr/share/applications/asciieye.desktop", mode = "644" },
+  { source = "packaging/asciieye.png", dest = "/usr/share/pixmaps/asciieye.png", mode = "644" },
+]

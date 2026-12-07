@@ -1,0 +1,17 @@
+pkgname=asciieye-bin
+pkgver=0.4.0
+pkgrel=1
+pkgdesc='Real-time procedural ASCII eye that tracks your cursor'
+arch=('x86_64')
+url='https://github.com/excepterr/asciieye'
+license=('MIT')
+depends=('libx11' 'libxkbcommon' 'wayland')
+options=('!strip' '!debug')
+
+package() {
+  install -Dm755 "$startdir/asciieye" "$pkgdir/usr/bin/asciieye"
+  install -d "$pkgdir/usr/share/asciieye/assets"
+  cp -a "$startdir/assets/." "$pkgdir/usr/share/asciieye/assets/"
+  install -Dm644 "$startdir/asciieye.desktop" "$pkgdir/usr/share/applications/asciieye.desktop"
+  install -Dm644 "$startdir/asciieye.png" "$pkgdir/usr/share/pixmaps/asciieye.png"
+}

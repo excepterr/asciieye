@@ -1,0 +1,138 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxkbcommon-dev libwayland-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release
+
+      - name: portable tar.gz
+        run: |
+          mkdir -p dist/asciieye
+          cp target/release/asciieye dist/asciieye/
+          cp -r assets dist/asciieye/
+          cp README.md LICENSE dist/asciieye/ 2>/dev/null || true
+          tar -czf asciieye-linux-x86_64.tar.gz -C dist asciieye
+
+      - name: deb
+        run: |
+          cargo install cargo-deb --locked
+          cargo deb --no-build
+          cp target/debian/*.deb asciieye-linux-x86_64.deb
+
+      - name: rpm
+        run: |
+          cargo install cargo-generate-rpm --locked
+          cargo generate-rpm
+          cp target/generate-rpm/*.rpm asciieye-linux-x86_64.rpm
+
+      - name: AppImage
+        run: |
+          mkdir -p AppDir/usr/bin
+          cp target/release/asciieye AppDir/usr/bin/
+          cp -r assets AppDir/usr/bin/assets
+          cp packaging/asciieye.desktop AppDir/
+          cp packaging/asciieye.png AppDir/asciieye.png
+          printf '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/usr/bin/asciieye" "$@"\n' > AppDir/AppRun
+          chmod +x AppDir/AppRun
+          wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool-x86_64.AppImage
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run AppDir asciieye-linux-x86_64.AppImage
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            asciieye-linux-x86_64.tar.gz
+            asciieye-linux-x86_64.deb
+            asciieye-linux-x86_64.rpm
+            asciieye-linux-x86_64.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-bin
+          path: target/release/asciieye
+
+  arch:
+    needs: linux
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-bin
+          path: dl
+      - name: makepkg
+        run: |
+          useradd -m builder
+          mkdir -p pkg
+          cp packaging/PKGBUILD packaging/asciieye.desktop packaging/asciieye.png pkg/
+          cp dl/asciieye pkg/
+          cp -r assets pkg/
+          sed -i "s/^pkgver=.*/pkgver=${GITHUB_REF_NAME#v}/" pkg/PKGBUILD
+          chown -R builder:builder pkg
+          cd pkg && su builder -c "makepkg -f --nodeps --noconfirm"
+          cp pkg/*.pkg.tar.zst ../asciieye-linux-x86_64.pkg.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch
+          path: asciieye-linux-x86_64.pkg.tar.zst
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release
+      - name: zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/asciieye | Out-Null
+          Copy-Item target/release/asciieye.exe dist/asciieye/
+          Copy-Item assets dist/asciieye/assets -Recurse
+          Copy-Item README.md,LICENSE dist/asciieye/ -ErrorAction SilentlyContinue
+          Compress-Archive -Path dist/asciieye -DestinationPath asciieye-windows-x64.zip
+      - name: installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $v = "${env:GITHUB_REF_NAME}".TrimStart('v')
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$v" packaging\installer.iss
+          Move-Item packaging\Output\setup-asciieye-x64.exe asciieye-windows-x64-setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            asciieye-windows-x64.zip
+            asciieye-windows-x64-setup.exe
+
+  release:
+    needs: [linux, arch, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: sums
+        run: |
+          cd dist
+          rm -f asciieye
+          sha256sum * > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ASCII Eye
+Comment=Procedural ASCII eye that tracks your cursor
+Exec=asciieye
+Icon=asciieye
+Terminal=false
+Categories=Graphics;Utility;
+Keywords=ascii;eye;art;wallpaper;

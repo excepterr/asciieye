@@ -1,6 +1,25 @@
 use crate::config::Config;
 use crate::seal::Seal;
 
+#[inline(always)]
+fn fsin(x: f32) -> f32 {
+    let k = (x * 0.159154943 + 0.5).floor();
+    let t = x - k * 6.28318531;
+    let t2 = t * t;
+    t * (1.0 + t2 * (-0.166666667 + t2 * (0.008333333 - t2 * 0.000198413)))
+}
+
+#[inline(always)]
+fn fcos(x: f32) -> f32 { fsin(x + 1.57079633) }
+
+#[inline(always)]
+fn fexp(x: f32) -> f32 {
+    let mut t = (1.0 + x.max(-30.0) * 0.0009765625).max(0.0);
+    t *= t; t *= t; t *= t; t *= t; t *= t;
+    t *= t; t *= t; t *= t; t *= t; t *= t;
+    t
+}
+
 pub const PATTERN_NAMES: &[&str] = &[
     "rays", "rings", "squiggles", "craters", "spiral",
     "cells", "cracks", "waves", "stipple", "vortex",
@@ -14,10 +33,10 @@ fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
 
 #[inline(always)]
 fn hash_noise(x: f32, y: f32, seed: f32) -> f32 {
-    let n = (x * 2.3 + y * 3.1 + seed).sin() * 0.45
-        + (x * 5.7 - y * 4.9 + seed * 1.6).cos() * 0.30
-        + (x * 13.1 + y * 11.7 - seed * 2.1).sin() * 0.15
-        + (x * 27.3 - y * 23.9 + seed * 0.7).cos() * 0.10;
+    let n = fsin(x * 2.3 + y * 3.1 + seed) * 0.45
+        + fcos(x * 5.7 - y * 4.9 + seed * 1.6) * 0.30
+        + fsin(x * 13.1 + y * 11.7 - seed * 2.1) * 0.15
+        + fcos(x * 27.3 - y * 23.9 + seed * 0.7) * 0.10;
     0.5 + 0.5 * n
 }
 
@@ -108,113 +127,127 @@ struct Shade<'a> {
 impl<'a> Shade<'a> {
     fn pixel(&self, p: usize) -> [f32; 3] {
         let c = self.cfg;
-        let (ax, ay, nz) = (self.ax[p], self.ay[p], self.nz[p]);
-        let (nx, ny) = (self.nx[p], self.ny[p]);
-        let x1 = nx * self.cy + nz * self.sy;
-        let z1 = -nx * self.sy + nz * self.cy;
-        let y2 = ny * self.cp - z1 * self.sp;
-        let z2 = ny * self.sp + z1 * self.cp;
-        let proj = 0.54 / (z2 + 0.50).max(0.35);
-        let u = 0.50 + x1 * proj;
-        let v = 0.50 + y2 * proj;
-        let (du, dv) = (u - 0.50, v - 0.50);
-        let rad = (du * du + dv * dv).sqrt();
-        let ang = dv.atan2(du);
-        let outer = 0.34f32;
-        let warp = smoothstep(outer, 0.06, rad);
-        let rw = if rad < outer { rad * (1.0 + warp * (self.pupil_inv - 1.0) * 0.52) } else { rad };
-        let tex = self.tex.sample(0.50 + ang.cos() * rw, 0.50 + ang.sin() * rw);
-        let rl = 0.30 * tex[0] + 0.59 * tex[1] + 0.11 * tex[2];
-        let in_pupil = rad < self.pupil_r;
-        let in_limbal = rad >= outer - 0.032 && rad < outer + 0.014;
-        let in_sclera = rad >= outer;
-
-        let veins = (ang * 14.0 + (rad * 22.0).sin() * 2.2).sin().abs().powi(9) * smoothstep(outer, outer + 0.20, rad);
-        let spl = hash_noise(u * 22.0, v * 22.0, 3.1);
-        let scratch = (v * 95.0 + (u * 12.0).cos()).sin().abs() > 0.96 && spl > 0.62;
-        let shade = (0.95 - (rad - outer) * 1.15 - 0.18 * (1.0 - nz)).clamp(0.22, 1.0);
-        let vw = (veins * c.vein_amt).clamp(0.0, 1.0);
-        let (sr, sg, sb) = if spl > 0.87 || scratch {
-            (0.02, 0.02, 0.02)
-        } else {
-            ((shade * (1.0 - vw + vw * c.vein_col[0])).clamp(0.0, 1.0) * c.sclera[0],
-             (shade * (1.0 - vw + vw * c.vein_col[1])).clamp(0.0, 1.0) * c.sclera[1],
-             (shade * (1.0 - vw + vw * c.vein_col[2])).clamp(0.0, 1.0) * c.sclera[2])
-        };
-
-        let rim = (-((rad - (outer - 0.055)).powi(2)) / 0.0022).exp()
-            * (0.45 + 0.85 * hash_noise(ang * 4.5, rad * 20.0, 1.7));
-        let a2 = ang + c.pat_rot * 0.0174532925;
-        let r2 = rad * c.pat_scale;
-        let pn = hash_noise(u * 9.0, v * 9.0, 5.3);
-        let base = match c.pat_mode {
-            1 => (r2 * 46.0).sin().abs().powi(6),
-            2 => (a2 * 5.0 + (r2 * 26.0).sin() * 3.2 + pn * 5.0).sin().abs().powi(12),
-            3 => (-((pn - 0.60).powi(2)) / 0.0035).exp()
-                * (0.45 + 0.85 * hash_noise(u * 21.0, v * 21.0, 9.1)),
-            4 => (a2 * 3.0 + r2 * 55.0).sin().abs().powi(8),
-            5 => ((a2 * 11.0).cos().abs() * (r2 * 34.0).cos().abs()).powi(3),
-            6 => (a2 * 9.0 + pn * 2.4).sin().abs().powi(20)
-                + 0.7 * (a2 * 17.0 - r2 * 9.0).cos().abs().powi(24),
-            7 => ((r2 * 52.0 + (a2 * 7.0).sin() * 4.0).sin().abs()
-                * (r2 * 23.0 - a2 * 3.0).cos().abs()).powi(2),
-            8 => if hash_noise(u * 38.0, v * 38.0, 2.7) > 0.72 { 1.0 } else { 0.0 },
-            9 => (a2 * 5.0 - r2 * 38.0 + pn * 3.0).sin().abs().powi(5)
-                * (0.4 + 0.6 * (r2 * 9.0).cos().abs()),
-            _ => (a2 * 7.0 + 0.35).sin().abs().powi(10) * 0.85
-                + (a2 * 13.0 - 0.8).cos().abs().powi(14) * 0.70
-                + (a2 * 23.0 + r2 * 18.0).sin().abs().powi(6) * 0.45,
-        };
-        let iw = (base * c.pat_gain
-            + (if rl > 0.42 { 1.0 } else { 0.0 }) * c.pat_tex
-            + rim * c.pat_rim).clamp(0.0, 1.0);
-        let fib = 0.42 + 0.58 * (ang * 28.0 + (rad * 25.0).sin() * 1.6).sin().abs();
-        let ic = ((0.52 + 0.55 * tex[0] + 0.38 * fib) * (1.0 + 0.45 * self.threat)).clamp(0.0, 1.0);
-        let d = c.iris_mix;
-        let mut ir = (ic * d * c.iris[0]).max(iw * c.pat_col[0]).clamp(0.0, 1.0);
-        let mut ig = (ic * d * c.iris[1]).max(iw * c.pat_col[1]).clamp(0.0, 1.0);
-        let mut ib = (ic * d * c.iris[2]).max(iw * c.pat_col[2]).clamp(0.0, 1.0);
-        if in_limbal { ir *= 0.20; ig *= 0.20; ib *= 0.20; }
-
-        let s1 = (-((ax + 0.18 - self.yaw * 0.45).powi(2) + (ay + 0.16 - self.pitch * 0.45).powi(2)) / 0.0055).exp();
-        let s2 = 0.85 * (-((ax - 0.24 - self.yaw * 0.35).powi(2) + (ay - 0.12 - self.pitch * 0.35).powi(2)) / 0.0025).exp();
-        let glint = (s1 + s2).clamp(0.0, 1.0);
-        let (mut er, mut eg, mut eb) = if in_sclera { (sr, sg, sb) }
-            else if in_pupil { (0.01, 0.01, 0.01) } else { (ir, ig, ib) };
-        er = (er + glint * 0.98).min(1.0);
-        eg = (eg + glint * 0.98).min(1.0);
-        eb = (eb + glint * 0.98).min(1.0);
-
-        if self.seal.ink {
-            let su = du * self.seal_k;
-            let sv = dv * self.seal_k;
-            let uu = su * self.rc - sv * self.rs + 0.5;
-            let vv = su * self.rs + sv * self.rc + 0.5;
-            let (m, gl) = self.seal.sample(uu, vv);
-            if m > 0.0 || gl > 0.0 {
-                let a = m * self.seal_pulse;
-                let col = if self.seal.rgb.is_some() {
-                    let t = self.seal.sample_rgb(uu, vv);
-                    [t[0] * c.seal_col[0], t[1] * c.seal_col[1], t[2] * c.seal_col[2]]
-                } else { c.seal_col };
-                let g = gl * c.seal_glow;
-                er = er * (1.0 - a) + col[0] * a + g * c.env[0];
-                eg = eg * (1.0 - a) + col[1] * a + g * c.env[1];
-                eb = eb * (1.0 - a) + col[2] * a + g * c.env[2];
-            }
-        }
-
+        let ax = self.ax[p];
+        let ay = self.ay[p];
         let tx = ax * 0.97 + ay * 0.20;
         let ty = -ax * 0.20 + ay * 0.97;
         let shift = self.pitch * 0.32;
-        let arch = (1.0 - (tx / 1.46).powi(2)).clamp(0.0, 1.0).powf(0.70);
+        let q0 = (1.0 - (tx / 1.46) * (tx / 1.46)).clamp(0.0, 1.0);
+        let sq = q0.sqrt();
+        let arch = sq * sq.sqrt();
         let uy = -self.lid_open * 0.92 * arch + shift * 0.62;
         let ly = self.lid_open * 0.80 * arch + shift * 0.34;
         let inside = ty > uy && ty < ly && tx.abs() < 1.46;
-        let shadow = smoothstep(0.0, 0.14, ty - uy) * smoothstep(0.0, 0.06, ly - ty);
-        er *= 0.28 + 0.72 * shadow;
-        eg *= 0.16 + 0.84 * shadow;
-        eb *= 0.16 + 0.84 * shadow;
+
+        let (mut er, mut eg, mut eb) = (0.0f32, 0.0f32, 0.0f32);
+        if inside {
+            let nz = self.nz[p];
+            let nx = self.nx[p];
+            let ny = self.ny[p];
+            let x1 = nx * self.cy + nz * self.sy;
+            let z1 = -nx * self.sy + nz * self.cy;
+            let y2 = ny * self.cp - z1 * self.sp;
+            let z2 = ny * self.sp + z1 * self.cp;
+            let proj = 0.54 / (z2 + 0.50).max(0.35);
+            let u = 0.50 + x1 * proj;
+            let v = 0.50 + y2 * proj;
+            let du = u - 0.50;
+            let dv = v - 0.50;
+            let rad = (du * du + dv * dv).sqrt();
+            let ang = dv.atan2(du);
+            let outer = 0.34f32;
+            let warp = smoothstep(outer, 0.06, rad);
+            let rw = if rad < outer { rad * (1.0 + warp * (self.pupil_inv - 1.0) * 0.52) } else { rad };
+            let (ca, sa) = (fcos(ang), fsin(ang));
+            let tex = self.tex.sample(0.50 + ca * rw, 0.50 + sa * rw);
+            let rl = 0.30 * tex[0] + 0.59 * tex[1] + 0.11 * tex[2];
+            let in_pupil = rad < self.pupil_r;
+            let in_limbal = rad >= outer - 0.032 && rad < outer + 0.014;
+            let in_sclera = rad >= outer;
+
+            let veins = fsin(ang * 14.0 + fsin(rad * 22.0) * 2.2).abs().powi(9)
+                * smoothstep(outer, outer + 0.20, rad);
+            let spl = hash_noise(u * 22.0, v * 22.0, 3.1);
+            let scratch = fsin(v * 95.0 + fcos(u * 12.0)).abs() > 0.96 && spl > 0.62;
+            let shade = (0.95 - (rad - outer) * 1.15 - 0.18 * (1.0 - nz)).clamp(0.22, 1.0);
+            let vw = (veins * c.vein_amt).clamp(0.0, 1.0);
+            let (sr, sg, sb) = if spl > 0.87 || scratch {
+                (0.02, 0.02, 0.02)
+            } else {
+                ((shade * (1.0 - vw + vw * c.vein_col[0])).clamp(0.0, 1.0) * c.sclera[0],
+                 (shade * (1.0 - vw + vw * c.vein_col[1])).clamp(0.0, 1.0) * c.sclera[1],
+                 (shade * (1.0 - vw + vw * c.vein_col[2])).clamp(0.0, 1.0) * c.sclera[2])
+            };
+
+            let a2 = ang + c.pat_rot * 0.0174532925;
+            let rp = rad * c.pat_scale;
+            let pn = hash_noise(u * 9.0, v * 9.0, 5.3);
+            let base = match c.pat_mode {
+                1 => fsin(rp * 46.0).abs().powi(6),
+                2 => fsin(a2 * 5.0 + fsin(rp * 26.0) * 3.2 + pn * 5.0).abs().powi(12),
+                3 => fexp(-((pn - 0.60) * (pn - 0.60)) / 0.0035)
+                    * (0.45 + 0.85 * hash_noise(u * 21.0, v * 21.0, 9.1)),
+                4 => fsin(a2 * 3.0 + rp * 55.0).abs().powi(8),
+                5 => (fcos(a2 * 11.0).abs() * fcos(rp * 34.0).abs()).powi(3),
+                6 => fsin(a2 * 9.0 + pn * 2.4).abs().powi(20)
+                    + 0.7 * fcos(a2 * 17.0 - rp * 9.0).abs().powi(24),
+                7 => (fsin(rp * 52.0 + fsin(a2 * 7.0) * 4.0).abs()
+                    * fcos(rp * 23.0 - a2 * 3.0).abs()).powi(2),
+                8 => if hash_noise(u * 38.0, v * 38.0, 2.7) > 0.72 { 1.0 } else { 0.0 },
+                9 => fsin(a2 * 5.0 - rp * 38.0 + pn * 3.0).abs().powi(5)
+                    * (0.4 + 0.6 * fcos(rp * 9.0).abs()),
+                _ => fsin(a2 * 7.0 + 0.35).abs().powi(10) * 0.85
+                    + fcos(a2 * 13.0 - 0.8).abs().powi(14) * 0.70
+                    + fsin(a2 * 23.0 + rp * 18.0).abs().powi(6) * 0.45,
+            };
+            let dr = rad - (outer - 0.055);
+            let rim = fexp(-(dr * dr) / 0.0022) * (0.45 + 0.85 * hash_noise(ang * 4.5, rad * 20.0, 1.7));
+            let iw = (base * c.pat_gain + (if rl > 0.42 { 1.0 } else { 0.0 }) * c.pat_tex
+                + rim * c.pat_rim).clamp(0.0, 1.0);
+            let fib = 0.42 + 0.58 * fsin(ang * 28.0 + fsin(rad * 25.0) * 1.6).abs();
+            let ic = ((0.52 + 0.55 * tex[0] + 0.38 * fib) * (1.0 + 0.45 * self.threat)).clamp(0.0, 1.0);
+            let d = c.iris_mix;
+            let mut ir = (ic * d * c.iris[0]).max(iw * c.pat_col[0]).clamp(0.0, 1.0);
+            let mut ig = (ic * d * c.iris[1]).max(iw * c.pat_col[1]).clamp(0.0, 1.0);
+            let mut ib = (ic * d * c.iris[2]).max(iw * c.pat_col[2]).clamp(0.0, 1.0);
+            if in_limbal { ir *= 0.20; ig *= 0.20; ib *= 0.20; }
+
+            let p1x = ax + 0.18 - self.yaw * 0.45;
+            let p1y = ay + 0.16 - self.pitch * 0.45;
+            let p2x = ax - 0.24 - self.yaw * 0.35;
+            let p2y = ay - 0.12 - self.pitch * 0.35;
+            let glint = (fexp(-(p1x * p1x + p1y * p1y) / 0.0055)
+                + 0.85 * fexp(-(p2x * p2x + p2y * p2y) / 0.0025)).clamp(0.0, 1.0);
+
+            let (mut r0, mut g0, mut b0) = if in_sclera { (sr, sg, sb) }
+                else if in_pupil { (0.01, 0.01, 0.01) } else { (ir, ig, ib) };
+            r0 = (r0 + glint * 0.98).min(1.0);
+            g0 = (g0 + glint * 0.98).min(1.0);
+            b0 = (b0 + glint * 0.98).min(1.0);
+
+            if self.seal.ink {
+                let su = du * self.seal_k;
+                let sv = dv * self.seal_k;
+                let uu = su * self.rc - sv * self.rs + 0.5;
+                let vv = su * self.rs + sv * self.rc + 0.5;
+                let (m, gl) = self.seal.sample(uu, vv);
+                if m > 0.0 || gl > 0.0 {
+                    let a = m * self.seal_pulse;
+                    let col = if self.seal.rgb.is_some() {
+                        let t = self.seal.sample_rgb(uu, vv);
+                        [t[0] * c.seal_col[0], t[1] * c.seal_col[1], t[2] * c.seal_col[2]]
+                    } else { c.seal_col };
+                    let g = gl * c.seal_glow;
+                    r0 = r0 * (1.0 - a) + col[0] * a + g * c.env[0];
+                    g0 = g0 * (1.0 - a) + col[1] * a + g * c.env[1];
+                    b0 = b0 * (1.0 - a) + col[2] * a + g * c.env[2];
+                }
+            }
+            let shadow = smoothstep(0.0, 0.14, ty - uy) * smoothstep(0.0, 0.06, ly - ty);
+            er = r0 * (0.28 + 0.72 * shadow);
+            eg = g0 * (0.16 + 0.84 * shadow);
+            eb = b0 * (0.16 + 0.84 * shadow);
+        }
 
         let ku = 0.50 + ax * 0.34;
         let kv = 0.50 + ay * 0.45 + (0.72 - self.lid_open) * 0.22 * sign(ty - (uy + ly) * 0.5);
@@ -230,20 +263,27 @@ impl<'a> Shade<'a> {
             kg *= 1.0 - h + h * c.env[1];
             kb *= 1.0 - h + h * c.env[2];
         } else if lum > 0.22 {
-            let base = (lum * 1.25 * (1.0 + 0.20 * self.threat)).clamp(0.25, 0.98);
-            kr = kr * (1.0 - m) + base * c.env[0] * m;
-            kg = kg * (1.0 - m) + base * c.env[1] * m;
-            kb = kb * (1.0 - m) + base * c.env[2] * m;
+            let bse = (lum * 1.25 * (1.0 + 0.20 * self.threat)).clamp(0.25, 0.98);
+            kr = kr * (1.0 - m) + bse * c.env[0] * m;
+            kg = kg * (1.0 - m) + bse * c.env[1] * m;
+            kb = kb * (1.0 - m) + bse * c.env[2] * m;
         }
 
-        let lu = (tx * 24.0 + (ty * 15.0).sin() * 2.1).sin() + 0.6 * (tx * 43.0 - ty * 10.0).cos();
-        let mu = ty <= uy + 0.05 && ty > uy - 0.40 && tx.abs() < 1.42 && lu > (0.28 + (uy - ty) * 1.9);
-        let ll = (tx * 20.0 - (ty * 13.0).cos() * 1.8).sin() + 0.55 * (tx * 39.0 + ty * 9.0).cos();
-        let ml = ty >= ly - 0.04 && ty < ly + 0.32 && tx.abs() < 1.40 && ll > (0.38 + (ty - ly) * 2.2);
-        let rim_lid = (ty - uy).abs() < 0.048 || (ty - ly).abs() < 0.036;
-        let black = (mu || ml || rim_lid) && tx.abs() < 1.46;
+        let atx = tx.abs();
         let (mut r, mut g, mut b) = if inside { (er, eg, eb) } else { (kr, kg, kb) };
-        if black { r = 0.02; g = 0.01; b = 0.01; }
+        if atx < 1.46 {
+            let rim_lid = (ty - uy).abs() < 0.048 || (ty - ly).abs() < 0.036;
+            let mut black = rim_lid;
+            if !black && atx < 1.42 && ty <= uy + 0.05 && ty > uy - 0.40 {
+                let lu = fsin(tx * 24.0 + fsin(ty * 15.0) * 2.1) + 0.6 * fcos(tx * 43.0 - ty * 10.0);
+                black = lu > (0.28 + (uy - ty) * 1.9);
+            }
+            if !black && atx < 1.40 && ty >= ly - 0.04 && ty < ly + 0.32 {
+                let ll = fsin(tx * 20.0 - fcos(ty * 13.0) * 1.8) + 0.55 * fcos(tx * 39.0 + ty * 9.0);
+                black = ll > (0.38 + (ty - ly) * 2.2);
+            }
+            if black { r = 0.02; g = 0.01; b = 0.01; }
+        }
         if c.vignette > 0.0 {
             let gx = ax * self.scale / self.aspect + self.off_x;
             let gy = ay * self.scale + self.off_y;
@@ -252,7 +292,7 @@ impl<'a> Shade<'a> {
             r *= vv; g *= vv; b *= vv;
         }
         [r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0)]
-    }
+    }    
 }
 
 pub struct CrimsonEyeEngine {
@@ -370,7 +410,9 @@ impl CrimsonEyeEngine {
             aspect: self.aspect.max(0.01),
             scale: self.scale, off_x: self.off_x, off_y: self.off_y,
         };
-        let nt = (cfg.threads as usize).clamp(1, 16);
+        let nt = (if cfg.threads <= 0.0 {
+            std::thread::available_parallelism().map(|v| v.get()).unwrap_or(4)
+        } else { cfg.threads as usize }).clamp(1, 16);
         if nt == 1 || n < 4096 {
             for p in 0..n {
                 let c = sh.pixel(p);
