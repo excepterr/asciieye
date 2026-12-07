@@ -111,59 +111,13 @@ jobs:
           $iscc = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $iscc) { throw "Inno Setup not found" }
           Write-Host "Using: $($iscc.FullName)"
-          
-          # Проверяем структуру
-          Write-Host "Current directory: $(Get-Location)"
-          Write-Host "Target release:"
-          Get-ChildItem ..\target\release\*.exe -ErrorAction SilentlyContinue
-          Write-Host "Assets:"
-          Get-ChildItem ..\assets -ErrorAction SilentlyContinue
-          
+          $repoRoot = (Get-Location).Path -replace '\\', '\\'
+          $content = Get-Content -Raw packaging\installer-dynamic.iss
+          $content = $content -replace 'REPO_ROOT', $repoRoot
+          Set-Content -Path temp-installer.iss -Value $content
           $v = "${env:GITHUB_REF_NAME}".TrimStart('v')
-          $repoRoot = (Get-Location).Path
-          $targetExe = Join-Path $repoRoot "..\target\release\asciieye.exe"
-          $assetsDir = Join-Path $repoRoot "..\assets"
-          
-          # Создаём временный installer.iss с абсолютными путями
-          $issContent = @"
-#ifndef MyAppVersion
-#define MyAppVersion "0.0.0"
-#endif
-
-[Setup]
-AppName=ASCII Eye
-AppVersion={#MyAppVersion}
-DefaultDirName={autopf}\asciieye
-DefaultGroupName=ASCII Eye
-OutputDir=$repoRoot\Output
-OutputBaseFilename=setup-asciieye-x64
-Compression=lzma2
-SolidCompression=yes
-ArchitecturesInstallIn64BitMode=x64compatible
-PrivilegesRequired=lowest
-UninstallDisplayIcon={app}\asciieye.exe
-
-[Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
-
-[Files]
-Source: "$targetExe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "$assetsDir\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs
-Source: "$repoRoot\README.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
-Source: "$repoRoot\LICENSE"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
-
-[Icons]
-Name: "{group}\ASCII Eye"; Filename: "{app}\asciieye.exe"
-Name: "{autodesktop}\ASCII Eye"; Filename: "{app}\asciieye.exe"; Tasks: desktopicon
-
-[Run]
-Filename: "{app}\asciieye.exe"; Description: "Launch ASCII Eye"; Flags: nowait postinstall skipifsilent
-"@
-          
-          Set-Content -Path "temp-installer.iss" -Value $issContent
           & $iscc.FullName "/DMyAppVersion=$v" temp-installer.iss
-          
-          Get-ChildItem Output\*.exe | Move-Item -Destination ../asciieye-windows-x64-setup.exe
+          Get-ChildItem Output\*.exe | Move-Item -Destination asciieye-windows-x64-setup.exe
           Remove-Item temp-installer.iss -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@v4
         with:
