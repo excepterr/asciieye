@@ -101,4 +101,4 @@ The wallpaper follows pointer movement when Plasma delivers hover events to the 
 
 ## License
 
-MIT
+MIT 
